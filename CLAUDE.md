@@ -36,7 +36,7 @@ Record material decisions and rationale in [docs/plans/decisions-log.md](docs/pl
 - Binary protobuf wire protocol over TCP (`:9876`)
 - Embedded BadgerDB persistence with configurable `--sync-interval` (default `100ms`, `0` = every write) and `--batch-interval` (default `0` = off)
 - Protobuf schema validation with `permissive` (default) and `strict` modes
-- At-least-once delivery, visibility timeouts, retries, durable DLQ move/retry/purge, and queue purge
+- At-least-once delivery, visibility timeouts, retries, DLQ move (non-atomic; see known gaps in the durable queue state contract), durable DLQ retry/purge, and queue purge
 - Consumer groups (runtime coordination per DEC-035), ordering keys, idempotency keys, and request/reply (`CALL`)
 - Token authentication (`--auth-token` / `QWERQ_AUTH_TOKEN`) on TCP connections
 - HTTP server (`:9877`) serving Prometheus metrics, `/health`, REST API, WebSocket stats, and embedded dashboard

@@ -65,8 +65,9 @@ ack; replay is not part of queue mode.
 6. The broker creates or finds the queue and persists queue metadata on first creation.
 7. Storage persists the durable message state before runtime exposure.
 8. The queue accepts the message into runtime pending state and tries delivery
-   to waiting consumers. If runtime enqueue fails, the broker rolls back the
-   durable write.
+   to waiting consumers. If runtime enqueue fails, the broker attempts to roll
+   back the durable write (if rollback also fails, both errors are returned and
+   the stored message may remain recoverable on restart).
 9. The server returns a publish ack with the message ID.
 
 If a consumer is already waiting, delivery can happen immediately after enqueue.

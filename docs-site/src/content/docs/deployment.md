@@ -184,10 +184,10 @@ The broker outputs structured JSON logs to stdout:
 
 ```json
 {"time":"2026-02-06T12:00:00Z","level":"INFO","msg":"client connected","addr":"172.17.0.1:54321"}
-{"time":"2026-02-06T12:00:00Z","level":"DEBUG","msg":"message published","queue":"orders","message_id":"01HXY...","client":"172.17.0.1:54321"}
+{"time":"2026-02-06T12:00:05Z","level":"INFO","msg":"client disconnected","addr":"172.17.0.1:54321"}
 ```
 
-Logs are written using Go's `slog` package with a JSON handler. Collect them with any standard log aggregation tool (Loki, Datadog, CloudWatch, etc.).
+Logs are written using Go's `slog` package with a default INFO-level JSON handler (per-message traffic events are logged at `DEBUG`). Collect them with any standard log aggregation tool (Loki, Datadog, CloudWatch, etc.).
 
 ### Security
 

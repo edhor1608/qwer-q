@@ -166,8 +166,10 @@ Contract:
 
 Current implementation notes:
 
-- Queue purge and DLQ purge call `Broker.PurgeQueue`, which clears runtime state
-  and deletes persisted queue messages via `Storage.DeleteQueueMessages`.
+- Queue purge and DLQ purge call `Broker.PurgeQueue`, which clears the queue's
+  pending and in-flight runtime state and deletes persisted queue messages via
+  `Storage.DeleteQueueMessages`. `Queue.Purge` does not clear in-memory
+  consumer-group backlogs.
 
 ## Visibility Timeout
 
@@ -247,14 +249,18 @@ Current implementation notes:
 Resolved since the initial contract draft (EDH-359, EDH-370–EDH-383):
 
 - Durable queue purge, DLQ purge, and DLQ retry now persist via `Storage.DeleteQueueMessages`, `Broker.PurgeQueue`, and `Broker.RetryDLQ`.
-- Publish saves before runtime enqueue with rollback on enqueue failure, and ack/drop-nack/requeue-nack/queue-metadata errors surface to callers.
+- Publish saves before runtime enqueue and attempts rollback on enqueue failure (if rollback deletion also fails, both errors are returned and the stored message can remain recoverable on restart). On the single-node broker path, ack, drop-nack, requeue-nack, and queue-metadata storage errors surface to the server boundary (`Ack` and `Nack` frames remain one-way on the wire per DEC-038, so clients like `pkg/client.Ack` only observe frame-write errors).
 
 Remaining gaps:
 
 1. Terminal DLQ moves during nack log storage delete/save errors but do not yet
    surface them back to the caller.
-2. Schema registry entries live in memory only and are lost across broker restarts.
-3. Queue-mode consumer groups are runtime coordination only by decision (DEC-035); durable independent group subscriptions are not implemented.
+2. Clustered `applyAck` logs storage deletion failures without returning them
+   through Raft.
+3. `Queue.Purge` clears queue pending and in-flight state, but does not clear
+   in-memory consumer-group backlogs.
+4. Schema registry entries live in memory only and are lost across broker restarts.
+5. Queue-mode consumer groups are runtime coordination only by decision (DEC-035); durable independent group subscriptions are not implemented.
 
 ## Test Contract
 
