@@ -29,6 +29,7 @@ qwer-q serve [flags]
 | `--metrics-port` | | `9877` | Metrics/health HTTP port |
 | `--data-dir` | | `/data` | Data directory for BadgerDB persistence |
 | `--max-message-size` | | `1MB` | Maximum message payload size (e.g., `1MB`, `512KB`, `2GB`) |
+| `--sync-interval` | | `100ms` | How often to fsync queue data (`0` = every write) |
 | `--batch-interval` | | `0` | Write batch flush interval (e.g., `5ms`). `0` disables batching |
 | `--auth-token` | | `""` | Require clients to authenticate with this token |
 | `--schema-mode` | | `permissive` | Schema enforcement mode: `permissive` or `strict` |
@@ -128,7 +129,7 @@ qwer-q schema register -q orders -p order.proto -m "myapp.Order"
 # Output:
 # Schema registered for queue "orders" (version 1)
 
-# Update a schema (must be backward compatible)
+# Update a schema (increments version)
 qwer-q schema register -q orders -p order_v2.proto -m "myapp.Order"
 
 # Output:

@@ -75,7 +75,8 @@ QWER-Q fills the gap: simple deployment, real durability, types as a first-class
 qwer-q serve [flags]
   -p, --port int          broker port (default 9876)
       --metrics-port int  metrics port (default 9877)
-      --data-dir string   data directory for persistence
+      --data-dir string   data directory for persistence (default "/data")
+      --max-message-size string  maximum message payload size (default "1MB")
       --schema-mode string  schema enforcement: permissive|strict (default permissive)
       --sync-interval duration   fsync interval for queue data (default 100ms, 0 = every write)
       --batch-interval duration  write batch flush interval (default 0 = off)
@@ -102,7 +103,6 @@ qwer-q schema register -q <queue> -p <proto-file> -m <message-type>
 ## Docker Compose
 
 ```yaml
-version: "3.8"
 services:
   qwer-q:
     image: ghcr.io/jonas/qwer-q
@@ -120,11 +120,13 @@ volumes:
 Binary protocol over TCP with the following frame format:
 
 ```
-+--------+--------+--------+------------+
-| Opcode | Flags  | Length | Payload    |
-| 1 byte | 1 byte | 4 bytes| N bytes    |
-+--------+--------+--------+------------+
++---------+---------+--------+------------+
+| Length  | Version | Opcode | Payload    |
+| 4 bytes | 1 byte  | 1 byte | N bytes    |
++---------+---------+--------+------------+
 ```
+
+`Length` is a big-endian uint32 covering `Version + Opcode + Payload`.
 
 Operations: PUBLISH, CONSUME, ACK, NACK, CALL, SCHEMA_REGISTER, QUEUE_LIST, etc.
 

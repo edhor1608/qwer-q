@@ -1,146 +1,52 @@
-# QWER-Q — Claude Context
+# QWER-Q
 
-## What is this?
+A typed, docker-first message queue broker built in Go. Queue mode is the stable center of gravity; stream mode and Raft clustering exist as preview capabilities.
 
-A typed, docker-first message queue built in Go. Fills the gap between Kafka (too heavy) and NATS (too minimal).
+## Reading order
 
-## Code Philosophy
+Read before non-trivial changes:
 
-**Minimize code, maximize understanding.**
+- [docs/contributor-operating-map.md](docs/contributor-operating-map.md) for core vs preview surfaces, TDD work shape, and testing strategy.
+- [docs/plans/2026-04-13-product-charter.md](docs/plans/2026-04-13-product-charter.md) for product direction and non-goals.
+- [docs/plans/decisions-log.md](docs/plans/decisions-log.md) before changing architecture, protocol, or durability contracts.
+- [docs/architecture.md](docs/architecture.md) for runtime responsibilities and queue-mode message flow.
+- [docs/plans/2026-05-25-durable-queue-state-contract.md](docs/plans/2026-05-25-durable-queue-state-contract.md) before touching durability, recovery, ack/nack, DLQ, purge, or consumer groups.
 
-Before writing code:
-1. **Question first** — Is new code needed? Can existing code be changed? Should wrong code be deleted?
-2. **Explain the why** — Verbose reasoning before any change. What problem does this solve?
-3. **Simple > clever** — Easy to read, easy to see the concepts. No magic.
-4. **One change, one purpose** — Small, focused changes that can be challenged and verified.
+## Code philosophy
 
-Don't just add code to fix symptoms. Find root causes. Delete dead paths. Reuse what exists.
+Minimize code, maximize understanding:
 
-## Branch Knowledge Documentation
+1. Question whether new code is needed before adding it. Change or delete wrong paths first.
+2. Keep one purpose per change so it can be challenged and verified.
+3. Prefer simple, direct Go over clever abstractions.
+4. Preserve queue-mode correctness when preview areas (stream mode, clustering) pull against it.
 
-**Each feature branch must document its knowledge.** When working on a branch, create/update markdown files capturing:
+## Agent conventions
 
-- What problem we're solving
-- What we tried, what worked, what didn't
-- Research findings (benchmarks, external docs, comparisons)
-- Design decisions and rationale
-- Lessons learned
+- **Issue tracker**: Linear tracks durable planning (Documents) and executable work (Issues/Subissues). See [docs/agents/issue-tracker.md](docs/agents/issue-tracker.md).
+- **Triage labels**: Map canonical labels to `needs-triage`, `needs-info`, `AFK`, `HITL`, and `wontfix`. See [docs/agents/triage-labels.md](docs/agents/triage-labels.md).
+- **Domain vocabulary**: Keep terminology aligned with [docs/agents/domain.md](docs/agents/domain.md) and the decision log.
 
-This ensures knowledge accumulates as branches merge to main. Location:
-- `docs/` for feature-specific docs (e.g., `docs/PERFORMANCE.md`)
-- `docs/plans/decisions-log.md` for architectural decisions
-- `docs/plans/YYYY-MM-DD-<topic>.md` for optimization loops and investigations
+## Documentation rules
 
-## Agent skills
+Record material decisions and rationale in [docs/plans/decisions-log.md](docs/plans/decisions-log.md). Add dated investigation notes under `docs/plans/YYYY-MM-DD-<topic>.md` when running optimization loops or diagnosing non-obvious behavior. For release-facing performance numbers, follow [docs/benchmarks/CLAIMS-POLICY.md](docs/benchmarks/CLAIMS-POLICY.md) and state durability mode and environment.
 
-### Issue tracker
+## Current capabilities
 
-Work is tracked in Linear: durable planning in Linear Documents, executable work in Linear Issues/Subissues. See `docs/agents/issue-tracker.md`.
-
-### Triage labels
-
-Linear triage uses `needs-triage`, `needs-info`, `AFK`, `HITL`, and `wontfix`. See `docs/agents/triage-labels.md`.
-
-### Domain docs
-
-This is a single-context repo: use `CLAUDE.md` for project context and `docs/plans/decisions-log.md` plus `docs/plans/` for decisions and planning history. See `docs/agents/domain.md`.
-
-## Optimization Loop Documentation
-
-**Every optimization loop must be documented with:**
-
-1. **Executive Summary** — What improved, by how much
-2. **Benchmark Progression** — Table showing before/after at each stage
-3. **For each finding:**
-   - Symptom (what we observed)
-   - Root cause (why it happened)
-   - Options considered (table with pros/cons/why not chosen)
-   - Fix implemented (code snippets)
-   - Result (measured improvement)
-   - Decision rationale
-   - Revisit triggers (when to reconsider this decision)
-4. **Alternative approaches not taken** — What we could have done differently
-5. **Lessons learned** — What we'd do differently next time
-6. **Raw data** — Actual benchmark output for reproducibility
-
-**Why document alternatives?** When debugging future issues, knowing what we *didn't* choose helps identify if we made the wrong call. If option B would have solved today's problem, we can revisit.
-
-**Example:** See `docs/plans/2026-02-01-optimization-loop-1.md`
-
-## Key Design Decisions
-
-Read `docs/plans/decisions-log.md` for full context. Summary:
-
-1. **Queue-first** — Not stream/log. Messages deleted after ack.
-2. **Embedded storage** — BadgerDB or bbolt. Single binary.
-3. **Simple competing consumers** — Round-robin, no consumer groups in v1.
-4. **Go** — Not Rust. Faster iteration, great Docker story.
-
-## Project Structure
-
-```
-qwer-q/
-├── cmd/           # CLI entrypoints
-│   └── qwer-q/    # Main broker binary
-├── internal/      # Private packages
-│   ├── broker/    # Core broker logic
-│   ├── storage/   # Persistence layer
-│   ├── protocol/  # Wire protocol
-│   └── schema/    # Schema registry
-├── pkg/           # Public client libraries
-├── docs/
-│   └── plans/     # Design docs and decisions
-└── test/          # Integration tests
-```
-
-## Development Commands
-
-```bash
-# Build
-go build -o bin/qwer-q ./cmd/qwer-q
-
-# Test
-go test ./...
-
-# Run locally
-./bin/qwer-q serve
-
-# Docker
-docker build -t qwer-q .
-docker run -p 9876:9876 qwer-q
-```
-
-## Current State
-
-MVP complete. Broker runs in Docker with:
-- Protobuf wire protocol
-- BadgerDB persistence with configurable sync interval (`--sync-interval` flag)
-- Memory-based backpressure
-- Queue size limits (100K messages default)
-- Consumer prefetch buffer (100 messages)
-- Schema validation (JSON Schema)
-- CLI with publish/consume/admin commands
-
-**Performance (512MB container, 1 CPU):**
-- ~5K msgs/sec with 1s sync interval
-- ~2K msgs/sec with 100ms sync interval
-- NATS comparison: 133K/s (but no persistence by default)
-
-**Known tradeoffs:**
-- Default 100ms sync: ~2K/s throughput, max 100ms data loss on crash
-- Benchmark 1s sync: ~5K/s throughput, max 1s data loss on crash
-- Use `--sync-interval=0` for sync-every-write (safest, slowest)
-
-## What's Next
-
-1. Real-world testing and feedback
-2. Monitoring and observability
-3. Consider write batching if throughput becomes a bottleneck
+- Binary protobuf wire protocol over TCP (`:9876`)
+- Embedded BadgerDB persistence with configurable `--sync-interval` (default `100ms`, `0` = every write) and `--batch-interval` (default `0` = off)
+- Protobuf schema validation with `permissive` (default) and `strict` modes
+- At-least-once delivery, visibility timeouts, retries, DLQ move (non-atomic; see known gaps in the durable queue state contract), durable DLQ retry/purge, and queue purge
+- Consumer groups (runtime coordination per DEC-035), ordering keys, idempotency keys, and request/reply (`CALL`)
+- Token authentication (`--auth-token` / `QWERQ_AUTH_TOKEN`) on TCP connections
+- HTTP server (`:9877`) serving Prometheus metrics, `/health`, REST API, WebSocket stats, and embedded dashboard
+- Go client (`pkg/client`), TypeScript client (`clients/typescript`), separate benchmark module (`bench/`), and Starlight docs site (`docs-site/`)
+- Preview: stream mode and Raft clustering (`--cluster-*`)
 
 ## Terminology
 
-- **Queue** — Named destination for messages
-- **Producer** — Publishes messages to a queue
-- **Consumer** — Subscribes to a queue, receives messages
-- **Ack** — Consumer confirms message processed
-- **Schema** — Type definition for messages on a queue
+- **Queue**: Named destination for messages (deleted after ack in queue mode)
+- **Producer**: Publishes messages to a queue
+- **Consumer**: Subscribes to a queue and receives messages
+- **Ack / Nack**: Consumer confirms or rejects processed messages
+- **Schema**: Protobuf message contract registered for a queue

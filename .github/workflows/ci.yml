@@ -10,57 +10,112 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
-          go-version: "1.26.4"
+          go-version: "1.27.5"
 
       - name: Run govulncheck
         # govulncheck fetches vuln.go.dev live, so new advisories can fail
         # unrelated PRs even with the analyzer version pinned.
-        run: go run golang.org/x/vuln/cmd/govulncheck@v1.4.0 ./...
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 
       - name: Run tests
         run: go test -v -race -coverprofile=coverage.out ./...
 
       - name: Upload coverage
-        uses: codecov/codecov-action@v4
+        uses: codecov/codecov-action@v7
         with:
           files: coverage.out
           fail_ci_if_error: false
 
+  bench-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: "1.27.5"
+          cache-dependency-path: bench/go.sum
+
+      - name: Run benchmark module tests
+        working-directory: bench
+        run: go test -race ./...
+
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
-          go-version: "1.26.4"
+          go-version: "1.27.5"
 
       - name: golangci-lint
-        uses: golangci/golangci-lint-action@v6
+        uses: golangci/golangci-lint-action@v9
         with:
-          version: v1.64.8
-          # Build the pinned v1 linter from source instead of using a prebuilt
-          # binary so the v1 config stays valid and type-checking matches Go 1.26.4.
-          install-mode: goinstall
+          version: v2.16.0
           args: --timeout=5m
+
+  typescript-client:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: clients/typescript/package-lock.json
+
+      - name: Install, typecheck, test, and build
+        working-directory: clients/typescript
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+          npm run build
+
+  docs-site:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: docs-site/package-lock.json
+
+      - name: Install and build docs site
+        working-directory: docs-site
+        run: |
+          npm ci
+          npm run build
 
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Build Docker image
         run: docker build -t qwer-q:test .
 
       - name: Test container starts
         run: |
-          docker run -d --name qwer-q-test -p 9876:9876 qwer-q:test
-          sleep 2
-          docker logs qwer-q-test
-          docker stop qwer-q-test
+          trap 'docker logs qwer-q-test || true; docker rm -f qwer-q-test || true' EXIT
+          docker run -d --name qwer-q-test -p 9876:9876 -p 9877:9877 qwer-q:test
+          for _ in $(seq 1 15); do
+            if curl -sf http://localhost:9877/health; then
+              exit 0
+            fi
+            sleep 1
+          done
+          exit 1

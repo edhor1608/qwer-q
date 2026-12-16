@@ -50,7 +50,9 @@ func (hub *wsHub) broadcast(event wsEvent) {
 	hub.mu.RLock()
 	defer hub.mu.RUnlock()
 	for conn := range hub.clients {
-		conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
+		if err := conn.SetWriteDeadline(time.Now().Add(5 * time.Second)); err != nil {
+			continue
+		}
 		if _, err := conn.Write(data); err != nil {
 			continue
 		}
@@ -98,7 +100,7 @@ func (h *Handler) handleWS(conn *websocket.Conn) {
 	h.hub.add(conn)
 	defer func() {
 		h.hub.remove(conn)
-		conn.Close()
+		_ = conn.Close()
 	}()
 
 	// Keep connection alive by reading (and discarding) client messages

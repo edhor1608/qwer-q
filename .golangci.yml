@@ -1,21 +1,28 @@
+version: "2"
+
 run:
   timeout: 5m
-  tests: false  # Don't lint test files for now
+  tests: false
 
 linters:
+  default: none
   enable:
-    - gofmt
+    - errcheck
     - govet
     - staticcheck
     - unused
-  disable:
-    - errcheck  # Many unchecked errors in existing code, enable later
+  exclusions:
+    paths:
+      - bench
+    rules:
+      - path: internal/protocol/frame\.go
+        linters:
+          - staticcheck
+        text: "SA6002" # sync.Pool with slices is intentional for buffer pooling
 
-issues:
-  exclude-dirs:
-    - bench  # Benchmark code doesn't need strict linting
-  exclude-rules:
-    - path: internal/protocol/frame.go
-      linters:
-        - staticcheck
-      text: "SA6002"  # sync.Pool with slices is intentional for buffer pooling
+formatters:
+  enable:
+    - gofmt
+  exclusions:
+    paths:
+      - bench

@@ -13,6 +13,7 @@ QWER-Q follows a "docker run and it works" philosophy. Configuration is primaril
 | `--metrics-port` | `9877` | HTTP port for Prometheus metrics and health endpoint |
 | `--data-dir` | `/data` | Directory for BadgerDB persistence. Set empty to disable persistence (in-memory only). |
 | `--max-message-size` | `1MB` | Maximum allowed message payload size. Accepts suffixes: `B`, `KB`, `MB`, `GB`. |
+| `--sync-interval` | `100ms` | How often BadgerDB fsyncs queue data to disk (`0` = sync every write). |
 | `--batch-interval` | `0` | Write batch flush interval. `0` disables batching. |
 | `--auth-token` | _(empty)_ | Shared token required for client authentication. |
 | `--schema-mode` | `permissive` | Schema enforcement mode: `permissive` (no schema required) or `strict` (schema required before publish). |
@@ -60,7 +61,6 @@ These values are compiled into the broker and not currently configurable via fla
 
 | Setting | Value | Description |
 |---------|-------|-------------|
-| Sync interval | 100ms | How often BadgerDB fsyncs to disk. Trade-off: lower = safer, higher = faster. |
 | Memtable count | 2 | BadgerDB in-memory tables (reduced from default 5 to save memory) |
 | Memtable size | 32 MB | Size of each memtable |
 | Value log file size | 64 MB | BadgerDB value log segment size |
@@ -127,7 +127,7 @@ These values are compiled into the broker and not currently configurable via fla
 | `5ms` to `20ms` | Common throughput boost with low extra delay |
 | `100ms+` | Higher throughput, larger buffering window |
 
-Badger's sync interval is currently compile-time (`internal/storage/badger.go`, default `100ms`).
+`--sync-interval` controls how often BadgerDB fsyncs queue data (`100ms` default, `0` to fsync every write).
 
 ### Container Sizing
 

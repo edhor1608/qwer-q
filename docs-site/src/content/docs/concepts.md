@@ -58,7 +58,7 @@ Schema enforcement is configurable:
 2. Register it with `qwer-q schema register -q <queue> -p <file.proto> -m <MessageType>`
 3. The broker validates every published message against the schema
 
-**Schema evolution**: Backward-compatible changes are allowed (adding optional fields, deprecating fields). Breaking changes (removing fields, changing types) are rejected.
+**Schema evolution**: Re-registering a schema for a queue increments its version number. Automatic backward-compatibility rejection is not implemented yet.
 
 **Why strict mode?** In microservice architectures, untyped messages are a constant source of bugs. Strict mode enforces schema-first workflows when you need hard guarantees.
 
@@ -99,7 +99,7 @@ The DLQ for a queue named `orders` is automatically named `orders.dlq`.
 | `drop` | Discard the message silently |
 | `infinite` | Retry forever (no retry limit) |
 
-DLQ messages can be inspected and replayed using the CLI or programmatically consumed like any other queue.
+DLQ messages can be inspected, retried, or purged via the HTTP API and embedded dashboard, or consumed programmatically like any other queue.
 
 ## Request/Reply (CALL)
 

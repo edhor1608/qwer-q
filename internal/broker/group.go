@@ -136,7 +136,7 @@ func (g *ConsumerGroup) tryDeliver() {
 			m := g.members[idx]
 
 			select {
-			case m.ch <- msg:
+			case m.ch <- cloneMessage(msg):
 				copy(g.messages, g.messages[1:])
 				g.messages = g.messages[:len(g.messages)-1]
 				msg.Attempt++
@@ -144,8 +144,10 @@ func (g *ConsumerGroup) tryDeliver() {
 				g.inFlight[msg.ID] = &inFlightEntry{msg: msg, memberID: m.id}
 				g.nextIdx = (idx + 1) % len(g.members)
 				delivered = true
-				break
 			default:
+			}
+			if delivered {
+				break
 			}
 		}
 		if !delivered {

@@ -32,7 +32,7 @@ func runQueueList(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return fmt.Errorf("failed to connect: %w", err)
 	}
-	defer c.Close()
+	defer func() { _ = c.Close() }()
 
 	resp, err := c.QueueList()
 	if err != nil {
@@ -45,10 +45,13 @@ func runQueueList(cmd *cobra.Command, args []string) error {
 	}
 
 	w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(w, "NAME\tMESSAGES\tIN-FLIGHT")
-	for _, q := range resp.Queues {
-		fmt.Fprintf(w, "%s\t%d\t%d\n", q.Name, q.MessageCount, q.InFlightCount)
+	if _, err := fmt.Fprintln(w, "NAME\tMESSAGES\tIN-FLIGHT"); err != nil {
+		return err
 	}
-	w.Flush()
-	return nil
+	for _, q := range resp.Queues {
+		if _, err := fmt.Fprintf(w, "%s\t%d\t%d\n", q.Name, q.MessageCount, q.InFlightCount); err != nil {
+			return err
+		}
+	}
+	return w.Flush()
 }

@@ -32,3 +32,7 @@ converting the linter config to golangci-lint v2.
 Keep `govulncheck` as an explicit CI gate, but pin its analyzer version so tool
 changes are deliberate. The vulnerability database is still fetched live, so new
 advisories can make unrelated PRs fail.
+
+## Superseded (2026-12-16)
+
+Go moved to `1.27.5` across root, `bench/go.mod`, CI, and Docker (`golang:1.27.5-alpine3.25` / `alpine:3.25`). `.golangci.yml` migrated to `golangci-lint` v2 (`v2.16.0` via `golangci-lint-action@v9`), retiring the v1.64.8 `goinstall` workaround. CI now also runs `bench` tests, TypeScript client checks, and the docs-site build.

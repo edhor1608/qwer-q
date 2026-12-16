@@ -165,7 +165,9 @@ func (f *FSM) applyAck(data json.RawMessage) *FSMResponse {
 	q.Ack(cmd.MessageID)
 
 	if f.broker.Storage() != nil {
-		f.broker.Storage().DeleteMessage(cmd.Queue, cmd.MessageID)
+		if err := f.broker.Storage().DeleteMessage(cmd.Queue, cmd.MessageID); err != nil {
+			f.logger.Error("fsm ack delete failed", "queue", cmd.Queue, "message_id", cmd.MessageID, "error", err)
+		}
 	}
 
 	return &FSMResponse{}
@@ -263,7 +265,7 @@ func (f *FSM) Snapshot() (raft.FSMSnapshot, error) {
 
 // Restore replaces the broker state from a snapshot.
 func (f *FSM) Restore(rc io.ReadCloser) error {
-	defer rc.Close()
+	defer func() { _ = rc.Close() }()
 
 	var snapshot fsmSnapshot
 	if err := json.NewDecoder(rc).Decode(&snapshot); err != nil {
@@ -323,11 +325,11 @@ type fsmSnapshot struct {
 func (s *fsmSnapshot) Persist(sink raft.SnapshotSink) error {
 	data, err := json.Marshal(s)
 	if err != nil {
-		sink.Cancel()
+		_ = sink.Cancel()
 		return err
 	}
 	if _, err := sink.Write(data); err != nil {
-		sink.Cancel()
+		_ = sink.Cancel()
 		return err
 	}
 	return sink.Close()
