@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"os"
 	"os/signal"
 	"strings"
@@ -112,6 +114,7 @@ func runServe(cmd *cobra.Command, args []string) error {
 
 	// Register REST API on the same HTTP server as metrics
 	apiHandler := api.New(b, srv.Registry())
+	defer apiHandler.Close()
 	apiHandler.Register(metricsSrv.Mux())
 
 	// Clustering setup (opt-in via --cluster-node-id)
@@ -159,16 +162,26 @@ func runServe(cmd *cobra.Command, args []string) error {
 		<-sigCh
 		fmt.Println("\nShutting down...")
 		if clusterNode != nil {
-			clusterNode.Close()
+			if err := clusterNode.Close(); err != nil {
+				fmt.Fprintf(os.Stderr, "cluster shutdown error: %v\n", err)
+			}
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		metricsSrv.Shutdown(ctx)
-		srv.Close()
+		if err := metricsSrv.Shutdown(ctx); err != nil {
+			fmt.Fprintf(os.Stderr, "metrics server shutdown error: %v\n", err)
+		}
+		if err := srv.Close(); err != nil {
+			fmt.Fprintf(os.Stderr, "broker server shutdown error: %v\n", err)
+		}
 	}()
 
 	// Start metrics server
-	go metricsSrv.ListenAndServe()
+	go func() {
+		if err := metricsSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			fmt.Fprintf(os.Stderr, "metrics server error: %v\n", err)
+		}
+	}()
 
 	printBanner(addr, metricsAddr, version, authToken != "", schemaMode)
 

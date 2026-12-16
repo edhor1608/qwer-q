@@ -149,15 +149,7 @@ func (b *Broker) HandleNack(req *protocol.NackRequest, queueName, groupName stri
 			return false, nil
 		}
 		if result.ToDLQ && result.Message != nil {
-			dlqName := DLQName(queueName)
-			dlq := b.GetOrCreateQueue(dlqName)
-			result.Message.Queue = dlqName
-			result.Message.VisibleAt = time.Now()
-			dlq.Enqueue(result.Message)
-			if b.storage != nil {
-				b.storage.DeleteMessage(queueName, result.Message.ID)
-				b.storage.SaveMessage(result.Message)
-			}
+			b.moveToDLQ(queueName, result.Message)
 		}
 		return true, nil
 	}
@@ -172,21 +164,28 @@ func (b *Broker) HandleNack(req *protocol.NackRequest, queueName, groupName stri
 
 	// Move to DLQ if needed
 	if result.ToDLQ && result.Message != nil {
-		dlqName := DLQName(queueName)
-		dlq := b.GetOrCreateQueue(dlqName)
-		result.Message.Queue = dlqName
-		result.Message.VisibleAt = time.Now()
-		dlq.Enqueue(result.Message) // Ignore error - DLQ should always accept
-
-		if b.storage != nil {
-			// Delete from original queue storage
-			b.storage.DeleteMessage(queueName, result.Message.ID)
-			// Save to DLQ storage
-			b.storage.SaveMessage(result.Message)
-		}
+		b.moveToDLQ(queueName, result.Message)
 	}
 
 	return true, nil
+}
+
+func (b *Broker) moveToDLQ(queueName string, msg *Message) {
+	dlqName := DLQName(queueName)
+	dlq := b.GetOrCreateQueue(dlqName)
+	msg.Queue = dlqName
+	msg.VisibleAt = time.Now()
+	if err := dlq.Enqueue(msg); err != nil {
+		logger.Error("dlq enqueue failed", "queue", dlqName, "message_id", msg.ID, "error", err)
+	}
+	if b.storage != nil {
+		if err := b.storage.DeleteMessage(queueName, msg.ID); err != nil {
+			logger.Error("dlq delete source failed", "queue", queueName, "message_id", msg.ID, "error", err)
+		}
+		if err := b.storage.SaveMessage(msg); err != nil {
+			logger.Error("dlq save failed", "queue", dlqName, "message_id", msg.ID, "error", err)
+		}
+	}
 }
 
 // HandleExtendVisibility processes a visibility timeout extension request.

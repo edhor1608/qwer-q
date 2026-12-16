@@ -31,9 +31,11 @@ func init() {
 	schemaRegisterCmd.Flags().StringP("queue", "q", "", "queue name (required)")
 	schemaRegisterCmd.Flags().StringP("proto", "p", "", "proto file path (required)")
 	schemaRegisterCmd.Flags().StringP("message", "m", "", "message type (required)")
-	schemaRegisterCmd.MarkFlagRequired("queue")
-	schemaRegisterCmd.MarkFlagRequired("proto")
-	schemaRegisterCmd.MarkFlagRequired("message")
+	for _, flag := range []string{"queue", "proto", "message"} {
+		if err := schemaRegisterCmd.MarkFlagRequired(flag); err != nil {
+			panic(err)
+		}
+	}
 
 	schemaCmd.AddCommand(schemaRegisterCmd)
 	schemaCmd.AddCommand(schemaListCmd)
@@ -56,7 +58,7 @@ func runSchemaRegister(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return fmt.Errorf("failed to connect: %w", err)
 	}
-	defer c.Close()
+	defer func() { _ = c.Close() }()
 
 	resp, err := c.SchemaRegister(queue, descriptor, messageType)
 	if err != nil {
@@ -74,7 +76,7 @@ func runSchemaList(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return fmt.Errorf("failed to connect: %w", err)
 	}
-	defer c.Close()
+	defer func() { _ = c.Close() }()
 
 	resp, err := c.SchemaList()
 	if err != nil {
@@ -87,12 +89,15 @@ func runSchemaList(cmd *cobra.Command, args []string) error {
 	}
 
 	w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(w, "QUEUE\tMESSAGE TYPE\tVERSION")
-	for _, s := range resp.Schemas {
-		fmt.Fprintf(w, "%s\t%s\t%d\n", s.Queue, s.MessageType, s.Version)
+	if _, err := fmt.Fprintln(w, "QUEUE\tMESSAGE TYPE\tVERSION"); err != nil {
+		return err
 	}
-	w.Flush()
-	return nil
+	for _, s := range resp.Schemas {
+		if _, err := fmt.Fprintf(w, "%s\t%s\t%d\n", s.Queue, s.MessageType, s.Version); err != nil {
+			return err
+		}
+	}
+	return w.Flush()
 }
 
 // compileProto compiles a .proto file to FileDescriptorSet bytes.
@@ -101,8 +106,11 @@ func compileProto(protoFile string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	tmpFile.Close()
-	defer os.Remove(tmpFile.Name())
+	if err := tmpFile.Close(); err != nil {
+		_ = os.Remove(tmpFile.Name())
+		return nil, err
+	}
+	defer func() { _ = os.Remove(tmpFile.Name()) }()
 
 	cmd := exec.Command("protoc",
 		"--descriptor_set_out="+tmpFile.Name(),

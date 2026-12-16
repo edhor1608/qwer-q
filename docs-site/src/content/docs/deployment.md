@@ -90,14 +90,14 @@ The Dockerfile uses a multi-stage build:
 
 ```dockerfile
 # Multi-stage build for small image
-FROM golang:1.24-alpine AS builder
+FROM golang:1.27.5-alpine3.25 AS builder
 WORKDIR /app
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 go build -ldflags="-s -w" -o qwer-q ./cmd/qwer-q
 
-FROM alpine:3.19
+FROM alpine:3.25
 RUN apk add --no-cache ca-certificates
 COPY --from=builder /app/qwer-q /usr/local/bin/
 EXPOSE 9876 9877
@@ -184,7 +184,7 @@ The broker outputs structured JSON logs to stdout:
 
 ```json
 {"time":"2026-02-06T12:00:00Z","level":"INFO","msg":"client connected","addr":"172.17.0.1:54321"}
-{"time":"2026-02-06T12:00:00Z","level":"INFO","msg":"message published","queue":"orders","message_id":"01HXY...","client":"172.17.0.1:54321"}
+{"time":"2026-02-06T12:00:00Z","level":"DEBUG","msg":"message published","queue":"orders","message_id":"01HXY...","client":"172.17.0.1:54321"}
 ```
 
 Logs are written using Go's `slog` package with a JSON handler. Collect them with any standard log aggregation tool (Loki, Datadog, CloudWatch, etc.).
@@ -206,7 +206,7 @@ QWERQ_AUTH_TOKEN=your-shared-secret qwer-q serve
 If auth is not configured, the broker warns on startup:
 
 ```
-Warning: Running without authentication - not for production
+WARNING: Running without authentication - not for production
 ```
 
 Network-level controls are still required:

@@ -147,11 +147,12 @@ Contract:
 
 Current implementation notes:
 
-- Broker-level DLQ movement during nack persists the move.
-- HTTP DLQ retry currently moves messages in memory and purges the in-memory DLQ
-  only. It does not update storage today.
-- HTTP DLQ purge currently purges in-memory state only. It does not delete stored
-  DLQ messages today.
+- Broker-level DLQ movement during nack persists the move, though storage errors
+  during that move are not yet surfaced back to the caller.
+- HTTP DLQ retry delegates to `Broker.RetryDLQ`, moving messages back to the
+  source queue in both memory and storage.
+- HTTP DLQ purge delegates to `Broker.PurgeQueue`, clearing both in-memory state
+  and stored DLQ messages.
 
 ### Purged
 
@@ -165,9 +166,8 @@ Contract:
 
 Current implementation notes:
 
-- Queue purge and DLQ purge currently clear in-memory queue state only.
-- The storage interface has no queue-wide delete operation today, so purge cannot
-  yet satisfy the durable contract.
+- Queue purge and DLQ purge call `Broker.PurgeQueue`, which clears runtime state
+  and deletes persisted queue messages via `Storage.DeleteQueueMessages`.
 
 ## Visibility Timeout
 
@@ -244,14 +244,17 @@ Current implementation notes:
 
 ## Known Gaps For Follow-Up Issues
 
-These gaps are intentionally captured here so the follow-up TDD issues can turn
-them into failing behavior tests before implementation changes:
+Resolved since the initial contract draft (EDH-359, EDH-370–EDH-383):
 
-1. Queue purge and DLQ purge do not delete durable message state.
-2. DLQ retry does not durably move messages from DLQ storage back to the
-   original queue.
-3. Queue-mode consumer groups are runtime coordination only by decision
-   (DEC-035); durable independent group subscriptions are not implemented.
+- Durable queue purge, DLQ purge, and DLQ retry now persist via `Storage.DeleteQueueMessages`, `Broker.PurgeQueue`, and `Broker.RetryDLQ`.
+- Publish saves before runtime enqueue with rollback on enqueue failure, and ack/drop-nack/requeue-nack/queue-metadata errors surface to callers.
+
+Remaining gaps:
+
+1. Terminal DLQ moves during nack log storage delete/save errors but do not yet
+   surface them back to the caller.
+2. Schema registry entries live in memory only and are lost across broker restarts.
+3. Queue-mode consumer groups are runtime coordination only by decision (DEC-035); durable independent group subscriptions are not implemented.
 
 ## Test Contract
 

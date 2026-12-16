@@ -62,10 +62,11 @@ ack; replay is not part of queue mode.
    - strict mode requires a registered schema before publish.
    - registered schemas are enforced in both modes.
 5. The broker checks memory pressure and idempotency.
-6. The broker creates or finds the queue.
-7. The queue accepts the message into runtime pending state and tries delivery
-   to waiting consumers.
-8. Storage persists the durable message state.
+6. The broker creates or finds the queue and persists queue metadata on first creation.
+7. Storage persists the durable message state before runtime exposure.
+8. The queue accepts the message into runtime pending state and tries delivery
+   to waiting consumers. If runtime enqueue fails, the broker rolls back the
+   durable write.
 9. The server returns a publish ack with the message ID.
 
 If a consumer is already waiting, delivery can happen immediately after enqueue.

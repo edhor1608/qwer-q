@@ -127,11 +127,12 @@ func (s *Server) Addr() net.Addr {
 // Close stops the server.
 func (s *Server) Close() error {
 	close(s.done)
+	var closeErr error
 	if s.listener != nil {
-		s.listener.Close()
+		closeErr = s.listener.Close()
 	}
 	s.wg.Wait()
-	return nil
+	return closeErr
 }
 
 // connState tracks per-connection state.
@@ -152,7 +153,7 @@ type connState struct {
 
 func (s *Server) handleConn(conn net.Conn) {
 	defer s.wg.Done()
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 
 	clientAddr := conn.RemoteAddr().String()
 	LogConnect(clientAddr)
@@ -205,11 +206,13 @@ func (s *Server) handleConn(conn net.Conn) {
 		if !state.authenticated {
 			if frame.OpCode != protocol.OpAuth {
 				resp := EncodeError(9, "authentication required")
-				conn.Write(resp)
+				_, _ = conn.Write(resp)
 				return // disconnect
 			}
 			resp := s.handleAuth(frame.Payload, state)
-			conn.Write(resp)
+			if _, err := conn.Write(resp); err != nil {
+				return
+			}
 			if !state.authenticated {
 				return // auth failed, disconnect
 			}
@@ -219,8 +222,11 @@ func (s *Server) handleConn(conn net.Conn) {
 		resp := s.handleFrame(frame, state, conn)
 		if resp != nil {
 			state.writeMu.Lock()
-			conn.Write(resp)
+			_, err := conn.Write(resp)
 			state.writeMu.Unlock()
+			if err != nil {
+				return
+			}
 		}
 	}
 }
@@ -391,8 +397,11 @@ func (s *Server) handleConsume(payload []byte, state *connState, conn net.Conn) 
 				data, _ := proto.Marshal(protoMsg)
 
 				state.writeMu.Lock()
-				protocol.WriteFrame(conn, protocol.OpMessage, data)
+				err := protocol.WriteFrame(conn, protocol.OpMessage, data)
 				state.writeMu.Unlock()
+				if err != nil {
+					return
+				}
 			case <-state.stopCh:
 				return
 			}
@@ -676,8 +685,11 @@ func (s *Server) handleSeek(payload []byte, state *connState, conn net.Conn) []b
 				data, _ := proto.Marshal(smsg)
 
 				state.writeMu.Lock()
-				protocol.WriteFrame(conn, protocol.OpStreamMessage, data)
+				err := protocol.WriteFrame(conn, protocol.OpStreamMessage, data)
 				state.writeMu.Unlock()
+				if err != nil {
+					return
+				}
 			case <-state.stopCh:
 				return
 			}

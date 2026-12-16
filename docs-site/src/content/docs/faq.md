@@ -153,7 +153,7 @@ NATS achieves ~133K msgs/sec but without persistence by default. QWER-Q trades r
 ### Can I tune durability vs throughput?
 
 Yes:
+- `--sync-interval` controls the BadgerDB fsync interval at runtime (`100ms` default, `0` = every write)
 - `--batch-interval` controls write batching at runtime (`0` disables batching)
-- Badger sync interval is currently compile-time (`internal/storage/badger.go`, default 100ms)
 
 For strictest durability semantics, keep batching off (`--batch-interval=0`).

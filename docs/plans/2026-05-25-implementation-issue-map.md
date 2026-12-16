@@ -1,6 +1,7 @@
 # QWER-Q Implementation Issue Map
 
 **Date:** 2026-05-25
+**Status:** Completed on `main` (EDH-353–EDH-365 and follow-ups EDH-370–EDH-383 landed on 2026-05-25; kept as historical breakdown)
 **Linear issue:** [EDH-364](https://linear.app/edhorsagents/issue/EDH-364/qwer-q-create-first-implementation-ready-issue-map-from-the-mental)
 **Source PRD:** [PRD: Mental Project Plan for QWER-Q Work](https://linear.app/edhorsagents/document/prd-mental-project-plan-for-qwer-q-work-1f02b99ab836)
 

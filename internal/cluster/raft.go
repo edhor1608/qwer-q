@@ -102,7 +102,7 @@ func NewNode(cfg Config, b *broker.Broker, logger *slog.Logger) (*Node, error) {
 	logStorePath := filepath.Join(cfg.DataDir, "raft-log.db")
 	logStore, err := raftboltdb.NewBoltStore(logStorePath)
 	if err != nil {
-		transport.Close()
+		_ = transport.Close()
 		return nil, fmt.Errorf("cluster: create log store: %w", err)
 	}
 
@@ -110,25 +110,25 @@ func NewNode(cfg Config, b *broker.Broker, logger *slog.Logger) (*Node, error) {
 	stableStorePath := filepath.Join(cfg.DataDir, "raft-stable.db")
 	stableStore, err := raftboltdb.NewBoltStore(stableStorePath)
 	if err != nil {
-		logStore.Close()
-		transport.Close()
+		_ = logStore.Close()
+		_ = transport.Close()
 		return nil, fmt.Errorf("cluster: create stable store: %w", err)
 	}
 
 	// Snapshot store
 	snapStore, err := raft.NewFileSnapshotStore(cfg.DataDir, 2, io.Discard)
 	if err != nil {
-		stableStore.Close()
-		logStore.Close()
-		transport.Close()
+		_ = stableStore.Close()
+		_ = logStore.Close()
+		_ = transport.Close()
 		return nil, fmt.Errorf("cluster: create snapshot store: %w", err)
 	}
 
 	r, err := raft.NewRaft(raftCfg, fsm, logStore, stableStore, snapStore, transport)
 	if err != nil {
-		stableStore.Close()
-		logStore.Close()
-		transport.Close()
+		_ = stableStore.Close()
+		_ = logStore.Close()
+		_ = transport.Close()
 		return nil, fmt.Errorf("cluster: create raft: %w", err)
 	}
 
@@ -171,7 +171,7 @@ func NewNode(cfg Config, b *broker.Broker, logger *slog.Logger) (*Node, error) {
 		if err := future.Error(); err != nil {
 			// ErrCantBootstrap means already bootstrapped, which is fine
 			if !errors.Is(err, raft.ErrCantBootstrap) {
-				node.Close()
+				_ = node.Close()
 				return nil, fmt.Errorf("cluster: bootstrap: %w", err)
 			}
 		}
@@ -277,8 +277,9 @@ func (n *Node) Close() error {
 	if err := n.raft.Shutdown().Error(); err != nil {
 		return err
 	}
-	n.transport.Close()
-	n.logStore.Close()
-	n.stable.Close()
-	return nil
+	return errors.Join(
+		n.transport.Close(),
+		n.logStore.Close(),
+		n.stable.Close(),
+	)
 }

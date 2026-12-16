@@ -49,7 +49,7 @@ func handleHealth(w http.ResponseWriter, r *http.Request) {
 		Time:   time.Now().UTC().Format(time.RFC3339),
 	}
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(resp)
+	_ = json.NewEncoder(w).Encode(resp)
 }
 
 // ListenAndServe starts the metrics server.

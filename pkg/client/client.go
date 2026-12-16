@@ -44,9 +44,7 @@ func (c *Client) SchemaRegister(queue string, descriptor []byte, messageType str
 		return nil, err
 	}
 	if resp.OpCode == protocol.OpError {
-		var errResp protocol.ErrorResponse
-		proto.Unmarshal(resp.Payload, &errResp)
-		return nil, &BrokerError{Code: errResp.Code, Message: errResp.Message}
+		return nil, decodeBrokerError(resp.Payload)
 	}
 
 	var result protocol.SchemaRegisterResponse
@@ -70,9 +68,7 @@ func (c *Client) SchemaList() (*protocol.SchemaListResponse, error) {
 		return nil, err
 	}
 	if resp.OpCode == protocol.OpError {
-		var errResp protocol.ErrorResponse
-		proto.Unmarshal(resp.Payload, &errResp)
-		return nil, &BrokerError{Code: errResp.Code, Message: errResp.Message}
+		return nil, decodeBrokerError(resp.Payload)
 	}
 
 	var result protocol.SchemaListResponse
@@ -96,9 +92,7 @@ func (c *Client) QueueList() (*protocol.QueueListResponse, error) {
 		return nil, err
 	}
 	if resp.OpCode == protocol.OpError {
-		var errResp protocol.ErrorResponse
-		proto.Unmarshal(resp.Payload, &errResp)
-		return nil, &BrokerError{Code: errResp.Code, Message: errResp.Message}
+		return nil, decodeBrokerError(resp.Payload)
 	}
 
 	var result protocol.QueueListResponse
@@ -118,6 +112,14 @@ func (e *BrokerError) Error() string {
 	return e.Message
 }
 
+func decodeBrokerError(payload []byte) error {
+	var errResp protocol.ErrorResponse
+	if err := proto.Unmarshal(payload, &errResp); err != nil {
+		return err
+	}
+	return &BrokerError{Code: errResp.Code, Message: errResp.Message}
+}
+
 // Publish sends a message to a queue.
 func (c *Client) Publish(queue string, payload []byte) (*protocol.PublishResponse, error) {
 	data := protocol.EncodeSimplePublishRequestPayload(queue, payload)
@@ -130,9 +132,7 @@ func (c *Client) Publish(queue string, payload []byte) (*protocol.PublishRespons
 		return nil, err
 	}
 	if resp.OpCode == protocol.OpError {
-		var errResp protocol.ErrorResponse
-		proto.Unmarshal(resp.Payload, &errResp)
-		return nil, &BrokerError{Code: errResp.Code, Message: errResp.Message}
+		return nil, decodeBrokerError(resp.Payload)
 	}
 
 	if messageID, ok := protocol.DecodePublishResponsePayload(resp.Payload); ok {
@@ -165,9 +165,7 @@ func (c *Client) ConsumeWithVisibility(queue string, prefetch, visibilityTimeout
 			return err
 		}
 		if resp.OpCode == protocol.OpError {
-			var errResp protocol.ErrorResponse
-			proto.Unmarshal(resp.Payload, &errResp)
-			return &BrokerError{Code: errResp.Code, Message: errResp.Message}
+			return decodeBrokerError(resp.Payload)
 		}
 		if resp.OpCode != protocol.OpMessage {
 			continue

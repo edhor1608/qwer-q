@@ -147,7 +147,9 @@ func (b *Broker) retentionLoop() {
 		case <-ticker.C:
 			b.mu.RLock()
 			for _, sq := range b.streamQueues {
-				sq.RunRetention()
+				if err := sq.RunRetention(); err != nil {
+					logger.Error("stream retention failed", "queue", sq.Name(), "error", err)
+				}
 			}
 			b.mu.RUnlock()
 		case <-b.done:
@@ -163,7 +165,9 @@ func (b *Broker) Close() {
 		b.dedup.Close()
 	}
 	if b.storage != nil {
-		b.storage.Close()
+		if err := b.storage.Close(); err != nil {
+			logger.Error("storage close failed", "error", err)
+		}
 	}
 }
 

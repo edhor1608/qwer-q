@@ -1,6 +1,7 @@
 # QWER-Q Linear Project Navigation
 
 **Date:** 2026-05-25
+**Status:** Historical stack snapshot (EDH-353–EDH-365 and follow-up durability stack EDH-370–EDH-383 merged to `main` on 2026-05-25)
 **Linear issue:** [EDH-365](https://linear.app/edhorsagents/issue/EDH-365/qwer-q-update-final-linear-project-navigation-after-prdsissues-are)
 **Project:** [QWER-Q](https://linear.app/edhorsagents/project/qwer-q-4a59537aadbd)
 

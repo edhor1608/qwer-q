@@ -121,6 +121,48 @@ func TestGroupWithinGroupRoundRobin(t *testing.T) {
 	}
 }
 
+func TestGroupThreeMembersSingleDeliveryPerMessage(t *testing.T) {
+	q := NewQueue("test")
+	g := q.GetOrCreateGroup("group-a")
+
+	ch1 := g.AddMember("member-1", 30*time.Second)
+	ch2 := g.AddMember("member-2", 30*time.Second)
+	ch3 := g.AddMember("member-3", 30*time.Second)
+
+	const total = 6
+	for i := 0; i < total; i++ {
+		if err := q.Enqueue(&Message{ID: NewULID(), Queue: "test", Payload: []byte("msg")}); err != nil {
+			t.Fatalf("enqueue %d: %v", i, err)
+		}
+	}
+
+	seen := make(map[string]int, total)
+	for i := 0; i < total; i++ {
+		var m *Message
+		select {
+		case m = <-ch1:
+		case m = <-ch2:
+		case m = <-ch3:
+		case <-time.After(time.Second):
+			t.Fatalf("timeout waiting for message %d (got %d unique)", i, len(seen))
+		}
+		if m.Attempt != 1 {
+			t.Fatalf("message %s delivered with attempt %d, want 1", m.ID, m.Attempt)
+		}
+		seen[m.ID]++
+		g.Ack(m.ID)
+	}
+
+	if len(seen) != total {
+		t.Fatalf("expected %d unique messages, got %d", total, len(seen))
+	}
+	for id, count := range seen {
+		if count != 1 {
+			t.Fatalf("message %s delivered %d times, want 1", id, count)
+		}
+	}
+}
+
 func TestGroupAck(t *testing.T) {
 	g := NewConsumerGroup("group-a", "test")
 	ch := g.AddMember("member-1", 30*time.Second)
